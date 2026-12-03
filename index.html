@@ -51,9 +51,9 @@ var CONFIG = {
   KAKAO_KEY: '0e724f113d43909ba76edcedaf05d193',   // 카카오 개발자 JavaScript 키
   SHEET_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR6_goP4cdczig5ydjX59zU5dvQnCc5AOzjupJ4pOvpzSqYp9GG_Za8JhzC5Q0dcvACKmcwmn-EEvL6/pub?gid=2128424777&single=true&output=csv',                    // 구글 시트 웹 게시 CSV 주소 (비우면 샘플 데이터 표시)
   PIN_IMAGES: { open: 'pin_open.png', soon: 'pin_soon.png' },  // 로고 핀 이미지 (운영중 / 오픈예정)
-  PIN_SIZE: [64, 76],                   // 핀 표시 크기 (가로, 세로)
+  PIN_SIZE: [40, 48],                   // 핀 표시 크기 (가로, 세로)
   DEFAULT_RADIUS_KM: 3,               // 시트에 반경이 없을 때 쓰는 상권 반경
-  CIRCLE_MAX_LEVEL: 11                   // 지도를 이 단계 이하로 확대했을 때만 반경 원 표시
+  CIRCLE_MAX_LEVEL: 12                   // 지도를 이 단계 이하로 확대했을 때만 반경 원 표시
 };
 
 var SAMPLE_ROWS = [
@@ -188,11 +188,8 @@ function updateCircles() {
 }
 
 function fitAll() {
-  if (!stores.length) return;
-  if (stores.length === 1) { map.setCenter(new kakao.maps.LatLng(stores[0].lat, stores[0].lng)); map.setLevel(5); return; }
-  var b = new kakao.maps.LatLngBounds();
-  stores.forEach(function (s) { b.extend(new kakao.maps.LatLng(s.lat, s.lng)); });
-  map.setBounds(b);
+  map.setCenter(new kakao.maps.LatLng(37.45, 127.05));
+  map.setLevel(window.innerWidth > 768 ? 10 : 11);
 }
 
 /* ---------- 검색 ---------- */
@@ -233,12 +230,12 @@ function doSearch(q) {
 
 /* ---------- 시작 ---------- */
 function start() {
-  map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(36.0, 127.8), level: 12 });
+  map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(37.45, 127.05), level: 10 });
   geocoder = new kakao.maps.services.Geocoder();
   places = new kakao.maps.services.Places();
   var cs = function (n) { return { width: n + 'px', height: n + 'px', background: 'rgba(92,26,27,.92)', borderRadius: (n / 2) + 'px',
     color: '#fff', textAlign: 'center', fontWeight: 'bold', fontSize: '14px', lineHeight: n + 'px', border: '3px solid #fff' }; };
-  clusterer = new kakao.maps.MarkerClusterer({ map: map, averageCenter: true, minLevel: 6,
+  clusterer = new kakao.maps.MarkerClusterer({ map: map, averageCenter: true, minLevel: 12,
     calculator: [5, 10, 30], styles: [cs(40), cs(46), cs(52), cs(58)] });
 
   kakao.maps.event.addListener(map, 'zoom_changed', updateCircles);
