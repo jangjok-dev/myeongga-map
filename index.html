@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>명가 들기름김치찜 매장 찾기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: -apple-system, "Noto Sans KR", "Malgun Gothic", sans-serif; color: #2b2320; }
+  #app { position: relative; width: 100%; height: 100%; min-height: 420px; background: #f3efe9; }
+  #bar { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; gap: 8px; padding: 8px; background: #fff; border-bottom: 1px solid #e3dcd2; z-index: 5; }
+  #bar .brand { flex: 0 0 auto; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; background: #5c1a1b; color: #fff; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  #sf { flex: 1; display: flex; gap: 8px; min-width: 0; }
+  #q { flex: 1; min-width: 0; padding: 0 12px; border: 1px solid #d6cdc0; border-radius: 6px; font-size: 15px; }
+  #sf button { flex: 0 0 auto; padding: 0 18px; border: 0; border-radius: 6px; background: #a61e22; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+  #map { position: absolute; top: 56px; left: 0; right: 0; bottom: 0; }
+  #msg { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 8px; background: rgba(43,35,32,.92); color: #fff; font-size: 14px; line-height: 1.5; z-index: 6; display: none; }
+  #legend { position: absolute; left: 10px; bottom: 10px; padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,.96); box-shadow: 0 2px 10px rgba(0,0,0,.18); font-size: 12.5px; line-height: 1.7; z-index: 6; }
+  #legend b { display: block; margin-bottom: 2px; }
+  #legend .dot { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; border: 3px solid; vertical-align: -1px; }
+  #legend label { cursor: pointer; display: block; margin-top: 4px; }
+  .iw { padding: 10px 12px; min-width: 190px; font-size: 13px; line-height: 1.6; }
+  .iw strong { font-size: 14px; }
+  .iw .st { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; color: #fff; font-size: 11.5px; }
+  .iw a { color: #a61e22; text-decoration: none; font-weight: 700; }
+  @media (max-width: 600px) { #bar .brand { display: none; } #legend { font-size: 11.5px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div class="brand">명가 들기름김치찜</div>
+    <form id="sf">
+      <input id="q" type="search" placeholder="주소, 지역, 장소 검색 → 가까운 매장 확인" autocomplete="off">
+      <button type="submit">검색</button>
+    </form>
+  </div>
+  <div id="map"></div>
+  <div id="msg"></div>
+  <div id="legend">
+    <b>매장 상태 (핀 테두리)</b>
+    <div><span class="dot" style="border-color:#1d6fb8"></span>운영중</div>
+    <div><span class="dot" style="border-color:#1e9e6a"></span>오픈준비</div>
+    <div><span class="dot" style="border-color:#e08a00"></span>오픈예정</div>
+    <label><input type="checkbox" id="chkCircle" checked> 상권 반경 표시</label>
+  </div>
+</div>
+
+<script>
+/* ===================== 설정 (여기만 고치세요) ===================== */
+var CONFIG = {
+  KAKAO_KEY: '여기에_JavaScript_키',   // 카카오 개발자 JavaScript 키
+  SHEET_CSV_URL: '',                    // 구글 시트 웹 게시 CSV 주소 (비우면 샘플 데이터 표시)
+  PIN_TEXT: '명가',                     // 핀 안에 들어갈 글자
+  PIN_IMAGE_URL: '',                    // 로고 이미지 주소 (선택, 정사각형 PNG 권장)
+  DEFAULT_RADIUS_KM: 1.5,               // 시트에 반경이 없을 때 쓰는 상권 반경
+  CIRCLE_MAX_LEVEL: 8                   // 지도를 이 단계 이하로 확대했을 때만 반경 원 표시
+};
+
+var SAMPLE_ROWS = [
+  { name: '샘플매장 1 (시트 연결 전 예시)', address: '서울 중구 세종대로 110', status: '운영중', phone: '', hours: '11:00 ~ 22:00' },
+  { name: '샘플매장 2 (시트 연결 전 예시)', address: '부산 연제구 중앙대로 1001', status: '오픈준비', phone: '', hours: '' }
+];
+
+var STATUS_COLOR = { '운영중': '#1d6fb8', '오픈준비': '#1e9e6a', '오픈예정': '#e08a00', '예정': '#e08a00' };
+/* ================================================================== */
+
+var map, geocoder, places, clusterer, searchMarker, openInfo;
+var stores = [];   // { name, address, status, phone, hours, radius, lat, lng, marker, circle }
+var CACHE_KEY = 'mg_geo_cache_v1';
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function showMsg(t, keep) {
+  var m = $('msg');
+  if (!t) { m.style.display = 'none'; return; }
+  m.textContent = t;
+  m.style.display = 'block';
+  if (!keep) { clearTimeout(showMsg._t); showMsg._t = setTimeout(function () { m.style.display = 'none'; }, 6000); }
+}
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  var rows = [], row = [], f = '', q = false, i, c;
+  text = text.replace(/^﻿/, '');
+  for (i = 0; i < text.length; i++) {
+    c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else { q = false; } }
+      else { f += c; }
+    } else if (c === '"') { q = true; }
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(f); rows.push(row); row = []; f = '';
+    } else { f += c; }
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function rowsFromCSV(text) {
+  var rows = parseCSV(text), head = (rows.shift() || []).map(function (h) { return h.trim(); });
+  var idx = function (n) { return head.indexOf(n); };
+  var col = { name: idx('지점명'), address: idx('주소'), status: idx('상태'), phone: idx('전화'),
+    hours: idx('영업시간'), lat: idx('위도'), lng: idx('경도'), radius: idx('반경(km)'), show: idx('노출') };
+  var out = [];
+  rows.forEach(function (r) {
+    var get = function (k) { return col[k] >= 0 && r[col[k]] != null ? String(r[col[k]]).trim() : ''; };
+    if (!get('address') && !get('lat')) return;
+    if (get('show').toUpperCase() === 'N') return;
+    out.push({ name: get('name') || '명가 들기름김치찜', address: get('address'), status: get('status') || '운영중',
+      phone: get('phone'), hours: get('hours'), lat: parseFloat(get('lat')), lng: parseFloat(get('lng')),
+      radius: parseFloat(get('radius')) });
+  });
+  return out;
+}
+
+/* ---------- 지오코딩 (결과는 브라우저에 저장) ---------- */
+function loadCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch (e) { return {}; } }
+function saveCache(c) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (e) {} }
+
+function geocodeAddress(addr, cb) {
+  geocoder.addressSearch(addr, function (res, status) {
+    if (status === kakao.maps.services.Status.OK && res.length) cb({ lat: parseFloat(res[0].y), lng: parseFloat(res[0].x) });
+    else cb(null);
+  });
+}
+
+function resolveCoords(rows, done) {
+  var cache = loadCache(), pending = 0, failed = [];
+  rows.forEach(function (r) {
+    if (isFinite(r.lat) && isFinite(r.lng)) return;
+    if (cache[r.address]) { r.lat = cache[r.address].lat; r.lng = cache[r.address].lng; return; }
+    pending++;
+    geocodeAddress(r.address, function (p) {
+      if (p) { r.lat = p.lat; r.lng = p.lng; cache[r.address] = p; }
+      else { failed.push(r.name + ' (' + r.address + ')'); }
+      if (--pending === 0) { saveCache(cache); done(failed); }
+    });
+  });
+  if (pending === 0) done(failed);
+}
+
+/* ---------- 마커 ---------- */
+function pinImage(status) {
+  var color = STATUS_COLOR[status] || '#1d6fb8';
+  if (CONFIG.PIN_IMAGE_URL) {
+    return new kakao.maps.MarkerImage(CONFIG.PIN_IMAGE_URL, new kakao.maps.Size(44, 44), { offset: new kakao.maps.Point(22, 44) });
+  }
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="52" viewBox="0 0 44 52">' +
+    '<path d="M22 50C22 50 4 30 4 20a18 18 0 0 1 36 0c0 10-18 30-18 30z" fill="#a61e22" stroke="' + color + '" stroke-width="3.5"/>' +
+    '<text x="22" y="25" font-size="12" font-weight="700" text-anchor="middle" fill="#fff" font-family="sans-serif">' + esc(CONFIG.PIN_TEXT) + '</text></svg>';
+  return new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+    new kakao.maps.Size(44, 52), { offset: new kakao.maps.Point(22, 52) });
+}
+
+function infoHtml(s) {
+  var color = STATUS_COLOR[s.status] || '#1d6fb8';
+  var tel = String(s.phone || '').replace(/[^0-9+\-]/g, '');
+  return '<div class="iw"><strong>' + esc(s.name) + '</strong><span class="st" style="background:' + color + '">' + esc(s.status) + '</span><br>' +
+    esc(s.address) + (s.hours ? '<br>영업시간 ' + esc(s.hours) : '') +
+    (tel ? '<br><a href="tel:' + tel + '">' + esc(s.phone) + '</a>' : '') + '</div>';
+}
+
+function buildStores(rows) {
+  var markers = [];
+  rows.forEach(function (r) {
+    if (!isFinite(r.lat) || !isFinite(r.lng)) return;
+    var pos = new kakao.maps.LatLng(r.lat, r.lng);
+    var s = { name: r.name, address: r.address, status: r.status, phone: r.phone, hours: r.hours,
+      radius: isFinite(r.radius) && r.radius > 0 ? r.radius : CONFIG.DEFAULT_RADIUS_KM, lat: r.lat, lng: r.lng };
+    s.marker = new kakao.maps.Marker({ position: pos, image: pinImage(s.status), title: s.name });
+    s.circle = new kakao.maps.Circle({ center: pos, radius: s.radius * 1000, strokeWeight: 1, strokeColor: '#c0392b',
+      strokeOpacity: 0.7, fillColor: '#c0392b', fillOpacity: 0.12 });
+    kakao.maps.event.addListener(s.marker, 'click', function () {
+      if (openInfo) openInfo.close();
+      openInfo = new kakao.maps.InfoWindow({ content: infoHtml(s), removable: true });
+      openInfo.open(map, s.marker);
+    });
+    stores.push(s);
+    markers.push(s.marker);
+  });
+  clusterer.addMarkers(markers);
+  updateCircles();
+}
+
+function updateCircles() {
+  var on = $('chkCircle').checked && map.getLevel() <= CONFIG.CIRCLE_MAX_LEVEL;
+  stores.forEach(function (s) { s.circle.setMap(on ? map : null); });
+}
+
+function fitAll() {
+  if (!stores.length) return;
+  if (stores.length === 1) { map.setCenter(new kakao.maps.LatLng(stores[0].lat, stores[0].lng)); map.setLevel(5); return; }
+  var b = new kakao.maps.LatLngBounds();
+  stores.forEach(function (s) { b.extend(new kakao.maps.LatLng(s.lat, s.lng)); });
+  map.setBounds(b);
+}
+
+/* ---------- 검색 ---------- */
+function distKm(a, b, c, d) {
+  var R = 6371, t = function (x) { return x * Math.PI / 180; };
+  var dLat = t(c - a), dLng = t(d - b);
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function showSearchResult(p, q) {
+  var pos = new kakao.maps.LatLng(p.lat, p.lng);
+  map.setCenter(pos); map.setLevel(5);
+  if (!searchMarker) searchMarker = new kakao.maps.Marker({ map: map });
+  searchMarker.setPosition(pos); searchMarker.setMap(map);
+  if (!stores.length) { showMsg('등록된 매장이 없습니다.'); return; }
+  var best = null, bd = 1e9;
+  stores.forEach(function (s) { var d = distKm(p.lat, p.lng, s.lat, s.lng); if (d < bd) { bd = d; best = s; } });
+  var t = '"' + q + '" 에서 가장 가까운 매장은 ' + best.name + ' (직선 ' + bd.toFixed(1) + 'km) 입니다. ';
+  t += bd <= best.radius
+    ? '기존 매장 상권 반경(' + best.radius + 'km) 안의 지역으로, 오픈 가능 여부는 본사 확인이 필요합니다.'
+    : '기존 매장 상권 반경 밖의 지역입니다. 오픈 가능 여부는 창업 상담으로 확인해 주세요.';
+  showMsg(t);
+}
+
+function doSearch(q) {
+  q = q.trim();
+  if (!q) return;
+  geocodeAddress(q, function (p) {
+    if (p) { showSearchResult(p, q); return; }
+    places.keywordSearch(q, function (data, status) {
+      if (status === kakao.maps.services.Status.OK && data.length) {
+        showSearchResult({ lat: parseFloat(data[0].y), lng: parseFloat(data[0].x) }, q);
+      } else { showMsg('검색 결과가 없습니다. 주소나 장소명을 다시 확인해 주세요.'); }
+    });
+  });
+}
+
+/* ---------- 시작 ---------- */
+function start() {
+  map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(36.35, 127.8), level: 13 });
+  geocoder = new kakao.maps.services.Geocoder();
+  places = new kakao.maps.services.Places();
+  var cs = function (n) { return { width: n + 'px', height: n + 'px', background: 'rgba(92,26,27,.92)', borderRadius: (n / 2) + 'px',
+    color: '#fff', textAlign: 'center', fontWeight: 'bold', fontSize: '14px', lineHeight: n + 'px', border: '3px solid #fff' }; };
+  clusterer = new kakao.maps.MarkerClusterer({ map: map, averageCenter: true, minLevel: 6,
+    calculator: [5, 10, 30], styles: [cs(40), cs(46), cs(52), cs(58)] });
+
+  kakao.maps.event.addListener(map, 'zoom_changed', updateCircles);
+  $('chkCircle').addEventListener('change', updateCircles);
+  $('sf').addEventListener('submit', function (e) { e.preventDefault(); doSearch($('q').value); });
+
+  showMsg('매장 정보를 불러오는 중…', true);
+  var useSample = !CONFIG.SHEET_CSV_URL;
+  var load = useSample ? Promise.resolve(SAMPLE_ROWS.map(function (r) { return Object.assign({ lat: NaN, lng: NaN, radius: NaN }, r); }))
+    : fetch(CONFIG.SHEET_CSV_URL, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(rowsFromCSV);
+
+  load.then(function (rows) {
+    resolveCoords(rows, function (failed) {
+      buildStores(rows);
+      fitAll();
+      var m = [];
+      if (useSample) m.push('시트가 연결되지 않아 샘플 매장을 표시 중입니다.');
+      if (failed.length) m.push('주소를 찾지 못한 매장: ' + failed.join(', '));
+      showMsg(m.join('\n'), m.length > 0);
+      if (!m.length) showMsg('');
+    });
+  }).catch(function (e) {
+    showMsg('매장 목록을 불러오지 못했습니다. 시트의 웹 게시 주소를 확인해 주세요. (' + e.message + ')', true);
+  });
+}
+
+(function loadSdk() {
+  if (!CONFIG.KAKAO_KEY || CONFIG.KAKAO_KEY.indexOf('여기에') === 0) {
+    showMsg('카카오 JavaScript 키가 입력되지 않았습니다. index.html 상단 CONFIG의 KAKAO_KEY를 채워 주세요.', true);
+    return;
+  }
+  var s = document.createElement('script');
+  s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(CONFIG.KAKAO_KEY) + '&libraries=services,clusterer&autoload=false';
+  s.onload = function () { kakao.maps.load(start); };
+  s.onerror = function () { showMsg('카카오 지도를 불러오지 못했습니다. 키와 등록한 도메인을 확인해 주세요.', true); };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
