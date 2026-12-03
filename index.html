@@ -233,7 +233,7 @@ function doSearch(q) {
 
 /* ---------- 시작 ---------- */
 function start() {
-  map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(36.35, 127.8), level: 12 });
+  map = new kakao.maps.Map($('map'), { center: new kakao.maps.LatLng(36.0, 127.8), level: 12 });
   geocoder = new kakao.maps.services.Geocoder();
   places = new kakao.maps.services.Places();
   var cs = function (n) { return { width: n + 'px', height: n + 'px', background: 'rgba(92,26,27,.92)', borderRadius: (n / 2) + 'px',
