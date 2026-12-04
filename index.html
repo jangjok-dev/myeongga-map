@@ -233,7 +233,7 @@ function start() {
   map.setZoomable(false);
   
   var zoomControl = new kakao.maps.ZoomControl();
-  map.addControl(zoomControl, kakao.maps.ControlPosition.RIGHT); 
+  map.addControl(zoomControl, kakao.maps.ControlPosition.LEFT); 
   geocoder = new kakao.maps.services.Geocoder();
   places = new kakao.maps.services.Places();
   var cs = function (n) { return { width: n + 'px', height: n + 'px', background: 'rgba(92,26,27,.92)', borderRadius: (n / 2) + 'px',
