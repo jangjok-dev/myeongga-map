@@ -61,10 +61,12 @@
   @media (max-width: 600px) { #bar .brand { display: none; } #legend { font-size: 11.5px; } }
   @media (pointer: coarse) {
   html, body {
-    touch-action: pan-y;
+    touch-action: pan-y !important;
+    overscroll-behavior-y: auto !important;
   }
 
-  #map {
+  #map,
+  #map * {
     touch-action: pan-y !important;
   }
 }
@@ -279,15 +281,60 @@ function start() {
 var touchZoom = window.matchMedia('(pointer: coarse)');
 
 function updateZoomMode() {
-  var isMobile = touchZoom.matches;
+  var isMobile = window.matchMedia(
+    '(pointer: coarse)'
+  ).matches;
 
-  // 모바일에서만 터치 확대·축소 허용
-  map.setZoomable(isMobile);
-
-  // 모바일 한 손가락 지도 이동 차단
   map.setDraggable(!isMobile);
+  map.setZoomable(false);
 }
 
+var mapArea = document.getElementById('map');
+var pinchDistance = 0;
+var pinchLevel = 0;
+
+function getDistance(touches) {
+  return Math.hypot(
+    touches[0].clientX - touches[1].clientX,
+    touches[0].clientY - touches[1].clientY
+  );
+}
+
+mapArea.addEventListener('touchstart', function(e) {
+  if (e.touches.length === 2) {
+    pinchDistance = getDistance(e.touches);
+    pinchLevel = map.getLevel();
+  }
+}, { passive: true });
+
+mapArea.addEventListener('touchmove', function(e) {
+  if (e.touches.length === 2 && pinchDistance > 0) {
+    if (e.cancelable) e.preventDefault();
+
+    var ratio = getDistance(e.touches) / pinchDistance;
+
+    var level = pinchLevel -
+      Math.round(Math.log2(ratio));
+
+    level = Math.max(1, Math.min(14, level));
+
+    if (map.getLevel() !== level) {
+      map.setLevel(level);
+    }
+  }
+}, { passive: false });
+
+mapArea.addEventListener('touchend', function() {
+  pinchDistance = 0;
+});
+
+mapArea.addEventListener('touchcancel', function() {
+  pinchDistance = 0;
+});
+
+ 
+ 
+ 
 updateZoomMode();
 
 touchZoom.addEventListener('change', updateZoomMode);
