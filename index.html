@@ -265,7 +265,20 @@ function doSearch(q) {
 /* ---------- 시작 ---------- */
 function start() {
   map = new kakao.maps.Map($('map'),{ center: new kakao.maps.LatLng(37.45, 127.05), level: 10 });
-  map.setZoomable(false);
+  
+// 터치 기기와 PC 구분
+var touchZoom = window.matchMedia('(pointer: coarse)');
+
+function updateZoomMode() {
+  // 모바일: 손가락 확대·축소 허용
+  // PC: 마우스 휠 확대·축소 차단
+  map.setZoomable(touchZoom.matches);
+}
+
+updateZoomMode();
+
+touchZoom.addEventListener('change', updateZoomMode);
+
   
   var zoomControl = new kakao.maps.ZoomControl();
   map.addControl(zoomControl, kakao.maps.ControlPosition.LEFT); 
