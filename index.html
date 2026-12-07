@@ -84,6 +84,39 @@
     touch-action: pan-y !important;
   }
 }
+ /* PC 전용 매장 정보창 */
+.mg-pc-popup {
+  position: relative;
+  width: 280px;
+  padding: 12px 25px 12px 12px;
+  background: #ffffff;
+  border: 1px solid #999999;
+  border-radius: 5px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.mg-pc-popup .iw {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  line-height: 1.7;
+}
+
+.mg-pc-close {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+  color: #333333;
+}
 </style>
 </head>
 <body>
@@ -230,10 +263,55 @@ function buildStores(rows) {
     s.circle = new kakao.maps.Circle({ center: pos, radius: s.radius * 1000, strokeWeight: 1, strokeColor: '#c0392b',
       strokeOpacity: 0.7, fillColor: '#c0392b', fillOpacity: 0.12 });
     kakao.maps.event.addListener(s.marker, 'click', function () {
-      if (openInfo) openInfo.close();
-      openInfo = new kakao.maps.InfoWindow({ content: infoHtml(s), removable: true });
-      openInfo.open(map, s.marker);
+
+  if (openInfo) openInfo.close();
+
+  var isPC = window.matchMedia(
+    '(pointer: fine) and (hover: hover)'
+  ).matches;
+
+  /* 모바일은 기존 정보창 유지 */
+  if (!isPC) {
+    openInfo = new kakao.maps.InfoWindow({
+      content: infoHtml(s),
+      removable: true
     });
+
+    openInfo.open(map, s.marker);
+    return;
+  }
+
+  /* PC 전용 정보창 생성 */
+  var popup = document.createElement('div');
+  popup.className = 'mg-pc-popup';
+
+  popup.innerHTML =
+    infoHtml(s) +
+    '<button type="button" class="mg-pc-close" aria-label="닫기">×</button>';
+
+  var overlay = new kakao.maps.CustomOverlay({
+    content: popup,
+    position: s.marker.getPosition(),
+    xAnchor: 0.5,
+    yAnchor: 1.5,
+    zIndex: 100,
+    clickable: true
+  });
+
+  overlay.setMap(map);
+
+  openInfo = {
+    close: function () {
+      overlay.setMap(null);
+    }
+  };
+
+  popup.querySelector('.mg-pc-close')
+    .addEventListener('click', function () {
+      overlay.setMap(null);
+    });
+
+});
     stores.push(s);
     markers.push(s.marker);
   });
