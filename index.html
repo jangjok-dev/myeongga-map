@@ -74,6 +74,18 @@
   cursor: pointer;
   color: #333333;
 }
+/* 모바일 정보창: 화면 너비에 맞춰 조정 */
+@media (max-width: 767px) {
+  .mg-pc-popup {
+    width: min(230px, calc(100vw - 24px));
+    padding: 10px 24px 10px 10px;
+    overflow-wrap: anywhere;
+  }
+  .mg-pc-popup .iw {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+}
 </style>
 </head>
 <body>
@@ -223,22 +235,7 @@ function buildStores(rows) {
 
   if (openInfo) openInfo.close();
 
-  var isPC = window.matchMedia(
-    '(min-width: 768px), (any-pointer: fine)'
-  ).matches;
-
-  /* 모바일은 기존 정보창 유지 */
-  if (!isPC) {
-    openInfo = new kakao.maps.InfoWindow({
-      content: infoHtml(s),
-      removable: true
-    });
-
-    openInfo.open(map, s.marker);
-    return;
-  }
-
-  /* PC 전용 정보창 생성 */
+  /* PC와 모바일 공통 정보창 */
   var popup = document.createElement('div');
   popup.className = 'mg-pc-popup';
 
