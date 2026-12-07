@@ -4,42 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>명가 들기름김치찜 매장 찾기</title>
+<!-- popup-fix-v3 -->
 <style>
  
-#mobileZoomControl {
-  display: none;
-  position: fixed;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  flex-direction: column;
-  width: 32px;
-  border: 1px solid #cccccc;
-  border-radius: 5px;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-  overflow: hidden;
-  z-index: 100;
-}
-
-#mobileZoomControl button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  margin: 0;
-  border: none;
-  background: #ffffff;
-  color: #333333;
-  font-size: 22px;
-  line-height: 32px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-#mobileZoomControl button + button {
-  border-top: 1px solid #dddddd;
-}
-
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; font-family: -apple-system, "Noto Sans KR", "Malgun Gothic", sans-serif; color: #2b2320; }
   #app { position: relative; width: 100%; height: 100%; min-height: 420px; background: #f3efe9; }
@@ -55,20 +22,6 @@
   #legend .dot { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; border: 3px solid; vertical-align: -1px; }
   #legend label { cursor: pointer; display: block; margin-top: 4px; }
   .iw { padding: 10px 12px; min-width: 190px; font-size: 13px; line-height: 1.6; }
-  /* PC 매장 정보창 크기 조정 */
-  @media screen and (min-width: 992px) {
-  .iw {
-    width: 280px;
-    min-height: 100px;
-    height: auto;
-    padding: 12px 25px 12px 12px;
-    box-sizing: border-box;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: keep-all;
-    line-height: 1.7;
-    }
-  }
   .iw strong { font-size: 14px; }
   .iw .st { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; color: #fff; font-size: 11.5px; }
   .iw a { color: #a61e22; text-decoration: none; font-weight: 700; }
@@ -87,6 +40,7 @@
  /* PC 전용 매장 정보창 */
 .mg-pc-popup {
   position: relative;
+  transform: translateY(-48px);
   width: 280px;
   padding: 12px 25px 12px 12px;
   background: #ffffff;
@@ -94,7 +48,8 @@
   border-radius: 5px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   box-sizing: border-box;
-  white-space: normal;
+  height: auto !important;
+  white-space: normal !important;
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
@@ -103,6 +58,8 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
+  height: auto !important;
+  white-space: normal !important;
   padding: 0;
   line-height: 1.7;
 }
@@ -267,7 +224,7 @@ function buildStores(rows) {
   if (openInfo) openInfo.close();
 
   var isPC = window.matchMedia(
-    '(pointer: fine) and (hover: hover)'
+    '(min-width: 768px), (any-pointer: fine)'
   ).matches;
 
   /* 모바일은 기존 정보창 유지 */
@@ -293,7 +250,7 @@ function buildStores(rows) {
     content: popup,
     position: s.marker.getPosition(),
     xAnchor: 0.5,
-    yAnchor: 1.5,
+    yAnchor: 1,
     zIndex: 100,
     clickable: true
   });
