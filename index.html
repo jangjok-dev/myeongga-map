@@ -55,6 +55,20 @@
   #legend .dot { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; border: 3px solid; vertical-align: -1px; }
   #legend label { cursor: pointer; display: block; margin-top: 4px; }
   .iw { padding: 10px 12px; min-width: 190px; font-size: 13px; line-height: 1.6; }
+  /* PC 매장 정보창 크기 조정 */
+  @media screen and (min-width: 992px) {
+  .iw {
+    width: 280px;
+    min-height: 100px;
+    height: auto;
+    padding: 12px 25px 12px 12px;
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+    line-height: 1.7;
+    }
+  }
   .iw strong { font-size: 14px; }
   .iw .st { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; color: #fff; font-size: 11.5px; }
   .iw a { color: #a61e22; text-decoration: none; font-weight: 700; }
