@@ -26,11 +26,18 @@
   .iw .st { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; color: #fff; font-size: 11.5px; }
   .iw a { color: #a61e22; text-decoration: none; font-weight: 700; }
   @media (max-width: 600px) { #bar .brand { display: none; } #legend { font-size: 11.5px; } }
+  /* 모바일 지도 터치 이동 허용 */
   @media (pointer: coarse) {
   html, body {
-    touch-action: pan-y !important;
+    touch-action: auto !important;
     overscroll-behavior-y: auto !important;
   }
+
+  #map,
+  #map * {
+    touch-action: none !important;
+  }
+}
 
   #map,
   #map * {
@@ -331,7 +338,7 @@ function updateZoomMode() {
     '(pointer: coarse)'
   ).matches;
 
-  map.setDraggable(!isMobile);
+  map.setDraggable(true);
   map.setZoomable(false);
 }
 
